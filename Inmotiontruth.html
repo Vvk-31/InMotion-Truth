@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Bajaj Bike Accessory Recommender</title>
+
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body, html { 
+      height: 100%; 
+      font-family: 'Inter', sans-serif; 
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    /* ------------------------------
+       FIX #2 → Background-size: contain
+       Ensures full image visible (no cropping)
+    ------------------------------ */
+    .bg {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100vh;
+      background: black url('ns400z.jpg') no-repeat center center;
+      background-size: contain;   /* KEY FIX — image fully visible */
+      z-index: -2;
+    }
+
+    .overlay { 
+      position: fixed; 
+      top: 0; 
+      left: 0; 
+      width: 100%; 
+      height: 100vh;
+      background: rgba(0,0,0,0.55); 
+      z-index: -1; 
+    }
+
+    .home { 
+      text-align: center; 
+      color: white; 
+      padding: 100px 20px 40px; 
+      z-index: 1; 
+      position: relative; 
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+    .title { font-size: 2.4rem; font-weight: 700; text-shadow: 0 2px 10px rgba(0,0,0,0.7); margin-bottom: 12px; }
+    .subtitle { font-size: 1.1rem; color: #ddd; margin-bottom: 60px; }
+
+    /* Floating Button - Left Side */
+    .chat-float {
+      position: fixed;
+      bottom: 30px;
+      left: 30px;
+      z-index: 1000;
+    }
+    .chat-btn {
+      background: transparent;
+      border: none;
+      width: 70px;
+      height: 70px;
+      cursor: pointer;
+      padding: 0;
+      transition: transform 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .chat-btn img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      filter: drop-shadow(0 4px 10px rgba(0,0,0,0.5));
+    }
+    .chat-btn:hover {
+      transform: scale(1.1);
+    }
+
+    .modal-backdrop { 
+      display: none; 
+      position: fixed; 
+      top: 0; 
+      left: 0; 
+      width: 100%; 
+      height: 100vh;
+      background: rgba(0,0,0,0.8); 
+      z-index: 999; 
+      justify-content: center; 
+      align-items: center; 
+    }
+    .modal { 
+      background: #1a1a1a; 
+      color: white; 
+      width: 90%; 
+      max-width: 520px; 
+      max-height: 85vh; 
+      border-radius: 16px; 
+      padding: 24px; 
+      position: relative; 
+      overflow-y: auto; 
+      box-shadow: 0 15px 40px rgba(0,0,0,0.6); 
+    }
+    .close-btn { 
+      position: absolute; 
+      top: 12px; 
+      right: 16px; 
+      background: #e21e26; 
+      color: white; 
+      border: none; 
+      width: 36px; 
+      height: 36px; 
+      border-radius: 50%; 
+      font-size: 20px; 
+      cursor: pointer; 
+    }
+    .modal h3 { margin: 0 0 16px; font-size: 1.4rem; }
+    .progress-container { background: #333; height: 6px; border-radius: 3px; margin: 12px 0; overflow: hidden; }
+    .progress-bar { height: 100%; background: #e21e26; width: 0%; transition: width 0.3s; }
+    .step-text { font-size: 0.9rem; color: #aaa; margin-bottom: 16px; }
+
+    .chat { margin: 16px 0; }
+    .msg { margin: 8px 0; padding: 10px 14px; border-radius: 14px; max-width: 80%; display: inline-block; word-wrap: break-word; }
+    .user { background: #e21e26; color: white; margin-left: auto; text-align: right; }
+    .bot { background: #333; color: white; }
+
+    input, textarea, button { width: 100%; padding: 12px; margin: 8px 0; border: none; border-radius: 8px; font-size: 1rem; }
+    input, textarea { background: #2a2a2a; color: white; }
+    button { background: #e21e26; color: white; cursor: pointer; font-weight: 600; }
+    button:hover { background: #c11b21; }
+    .btn-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin: 12px 0; }
+
+    .rec-list { margin: 16px 0; }
+    .rec-item { padding: 8px 0; font-size: 1rem; }
+
+    .final-icon {
+      text-align: center;
+      margin: 20px 0;
+    }
+    .final-icon img {
+      width: 80%;
+      max-width: 400px;
+      border-radius: 12px;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.4);
+    }
+
+    .footer { 
+      text-align: center; 
+      color: #999; 
+      font-size: 0.8rem; 
+      padding: 20px; 
+      position: relative; 
+      z-index: 1; 
+      margin-top: auto;
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- Background (Fix #2 Applied) -->
+  <div class="bg"></div>
+  <div class="overlay"></div>
+
+  <div class="home" id="home">
+    <div class="title">Bajaj Motorcycles</div>
+    <div class="subtitle">Click the bottom left to get personalized suggestions</div>
+  </div>
+
+  <!-- Floating Button -->
+  <div class="chat-float">
+    <button class="chat-btn" onclick="openChat()">
+      <img src="Chatbot.png" alt="Start Chat">
+    </button>
+  </div>
+
+  <div class="modal-backdrop" id="chatModal">
+    <div class="modal">
+      <button class="close-btn" onclick="closeChat()">X</button>
+      <h3>Bajaj Accessory Assistant</h3>
+
+      <div class="progress-container"><div class="progress-bar" id="progress"></div></div>
+      <div class="step-text" id="stepText">Step 1 of 10</div>
+
+      <div class="chat" id="chatBox"></div>
+      <div id="inputArea"></div>
+    </div>
+  </div>
+
+  <div class="footer">© 2023 Bajaj Auto Limited. All rights reserved.</div>
+
+  <script>
+    const userData = { name: "", height: 170, weight: 70, martial_status: "", purpose: "", finance: 3000, address: "", pincode: "", bike_model: "" };
+    let step = 0;
+    const totalSteps = 10;
+
+    const chatBox = document.getElementById('chatBox');
+    const inputArea = document.getElementById('inputArea');
+    const progress = document.getElementById('progress');
+    const stepText = document.getElementById('stepText');
+
+    function addMessage(role, content) {
+      const div = document.createElement('div');
+      div.className = `msg ${role}`;
+      div.innerHTML = content;
+      chatBox.appendChild(div);
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    function updateProgress() {
+      const percent = (step / totalSteps) * 100;
+      progress.style.width = percent + '%';
+      stepText.textContent = `Step ${step} of ${totalSteps}`;
+    }
+
+    function nextStep() { step++; updateProgress(); renderStep(); }
+
+    function renderStep() {
+      inputArea.innerHTML = '';
+
+      if (step === 0) { addMessage('bot', "Hello! I'm your Bajaj bike accessory assistant. Let's start with your name."); nextStep(); }
+      else if (step === 1) { inputArea.innerHTML = `<input type="text" id="nameInput" placeholder="Your name" /><button onclick="submitName()">Send</button>`; }
+      else if (step === 2) { inputArea.innerHTML = `<input type="number" id="heightInput" value="170" min="100" max="250" /><button onclick="submitHeight()">Send</button>`; }
+      else if (step === 3) { inputArea.innerHTML = `<input type="number" id="weightInput" value="70" min="30" max="200" /><button onclick="submitWeight()">Send</button>`; }
+      else if (step === 4) {
+        inputArea.innerHTML = `<div class="btn-grid">
+          <button onclick="submitMarital('Single')">Single</button>
+          <button onclick="submitMarital('Married')">Married</button>
+          <button onclick="submitMarital('Other')">Other</button>
+        </div>`;
+      }
+      else if (step === 5) {
+        const opts = ["Daily Commute", "Long Rides", "Off-road", "Sports", "City Riding"];
+        let html = '<div class="btn-grid">';
+        opts.forEach(o => html += `<button onclick="submitPurpose('${o}')">${o}</button>`);
+        html += '</div>';
+        inputArea.innerHTML = html;
+      }
+      else if (step === 6) {
+        inputArea.innerHTML = `
+          <input type="range" min="500" max="10000" value="3000" id="budgetSlider" />
+          <div style="text-align:center; margin:8px 0; color:#e21e26;">₹<span id="budgetVal">3000</span></div>
+          <button onclick="submitBudget()">Set Budget</button>
+        `;
+        document.getElementById('budgetSlider').oninput = () =>
+          document.getElementById('budgetVal').textContent = document.getElementById('budgetSlider').value;
+      }
+      else if (step === 7) { inputArea.innerHTML = `<textarea id="addressInput" placeholder="Full address"></textarea><button onclick="submitAddress()">Send</button>`; }
+      else if (step === 8) { inputArea.innerHTML = `<input type="text" id="pincodeInput" placeholder="Pincode (6 digits)" maxlength="6" /><button onclick="submitPincode()">Send</button>`; }
+      else if (step === 9) {
+        const bikes = ["Dominar", "Pulsar", "Platina", "CT-100", "Chetak"];
+        let html = '<div class="btn-grid">';
+        bikes.forEach(b => html += `<button onclick="submitBike('${b}')">${b}</button>`);
+        html += '</div>';
+        inputArea.innerHTML = html;
+      }
+      else if (step === 10) {
+        addMessage('bot', 'Analyzing...');
+        setTimeout(showRecommendations, 1500);
+      }
+    }
+
+    function submitName() { const v = document.getElementById('nameInput').value.trim(); if (!v) return alert("Enter name"); addMessage('user', v); addMessage('bot', `Nice to meet you, ${v}! Height in cm?`); userData.name = v; nextStep(); }
+    function submitHeight() { const v = document.getElementById('heightInput').value; addMessage('user', v + ' cm'); addMessage('bot', 'Weight in kg?'); userData.height = v; nextStep(); }
+    function submitWeight() { const v = document.getElementById('weightInput').value; addMessage('user', v + ' kg'); addMessage('bot', 'Marital status?'); userData.weight = v; nextStep(); }
+    function submitMarital(s) { addMessage('user', s); addMessage('bot', 'Main purpose of the bike?'); userData.martial_status = s; nextStep(); }
+    function submitPurpose(p) { addMessage('user', p); addMessage('bot', 'Budget for accessories?'); userData.purpose = p; nextStep(); }
+    function submitBudget() { const v = document.getElementById('budgetSlider').value; addMessage('user', '₹' + v); addMessage('bot', 'Full address?'); userData.finance = v; nextStep(); }
+    function submitAddress() { const v = document.getElementById('addressInput').value.trim(); if (!v) return alert("Enter address"); addMessage('user', v); addMessage('bot', 'Pincode?'); userData.address = v; nextStep(); }
+    function submitPincode() { const v = document.getElementById('pincodeInput').value; if (!/^\d{6}$/.test(v)) return alert("Enter valid 6-digit pincode"); addMessage('user', v); addMessage('bot', 'Which Bajaj bike do you own?'); userData.pincode = v; nextStep(); }
+    function submitBike(b) { addMessage('user', b); userData.bike_model = b; nextStep(); }
+
+    function showRecommendations() {
+      const rec = ["Helmet (Safety First!)", "Gloves"];
+
+      if (userData.bike_model === "Dominar") rec.push("Crash guards", "Saddle bags", "Phone mount", "Performance exhaust");
+      if (userData.bike_model === "Pulsar") rec.push("Tank pad", "Frame sliders", "LED headlight", "Sporty grips");
+      if (["Platina", "CT-100"].includes(userData.bike_model)) rec.push("Leg guard", "Mobile holder", "Storage box", "Seat cover");
+      if (userData.bike_model === "Chetak") rec.push("Body cover", "Top box", "Wheel lock", "Floor mats");
+
+      if (userData.purpose === "Daily Commute") rec.push("Waterproof backpack");
+      if (userData.purpose === "Long Rides") rec.push("Windscreen", "Seat cushions");
+      if (userData.purpose === "Off-road") rec.push("Skid plate", "Off-road tires");
+      if (userData.purpose === "Sports") rec.push("Air filter", "Racing footpegs");
+      if (userData.purpose === "City Riding") rec.push("Side mirrors", "Anti-glare visor");
+
+      let list = '<div class="rec-list"><strong>Recommended Accessories:</strong><br>';
+      rec.forEach((r, i) => list += `<div class="rec-item">${i+1}. ${r}</div>`);
+      list += '</div>';
+
+      inputArea.innerHTML = `
+        ${list}
+        <div class="final-icon"><img src="accessory_icon.jpg" alt="Accessories"></div>
+        <div style="background:#333;padding:12px;border-radius:8px;margin:16px 0;">
+          ${(userData.finance < 2000) ? "Start with helmet + gloves." : (userData.finance < 5000) ? "Safety + comfort upgrades." : "Go for full premium accessories."}
+        </div>
+        <div style="background:#222;padding:12px;border-radius:8px;">
+          <strong>Thank you, ${userData.name}!</strong><br>
+          Bike: ${userData.bike_model} | Pin: ${userData.pincode}
+        </div>
+        <div style="margin-top:16px;display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+          <button onclick="location.reload()">Start Over</button>
+          <button onclick="alert('Results emailed!')">Email Results</button>
+        </div>
+      `;
+    }
+
+    function openChat() {
+      document.getElementById('chatModal').style.display = 'flex';
+      step = 0; chatBox.innerHTML = ''; updateProgress(); renderStep();
+    }
+
+    function closeChat() {
+      document.getElementById('chatModal').style.display = 'none';
+    }
+
+    updateProgress();
+  </script>
+</body>
+</html>
